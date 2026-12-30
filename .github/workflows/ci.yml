@@ -17,6 +17,9 @@ jobs:
     name: Typecheck and integration test
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Disposable local credential for the ephemeral CI database containers.
+      POSTGRES_PASSWORD: ci-only-password
 
     steps:
       - name: Check out repository
