@@ -3,10 +3,10 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdevpassword}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-backend_mcp}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/init/001-users.sql:/docker-entrypoint-initdb.d/001-users.sql:ro
@@ -14,8 +14,11 @@ services:
       test:
         - CMD-SHELL
         - >-
-          pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" &&
-          psql -v ON_ERROR_STOP=1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+          pg_isready -h 127.0.0.1 -p 5432
+          -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" &&
+          psql -h 127.0.0.1 -p 5432
+          -v ON_ERROR_STOP=1
+          -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
           -c 'SELECT id FROM users LIMIT 0' >/dev/null
       interval: 3s
       timeout: 5s
@@ -24,7 +27,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "${REDIS_PORT:-6380}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -37,7 +40,7 @@ services:
     build: .
     profiles: ["mcp"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-localdevpassword}@postgres:5432/${POSTGRES_DB:-backend_mcp}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-backend_mcp}
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
       MCP_DEV_USER_ID: ${MCP_DEV_USER_ID:-00000000-0000-4000-8000-000000000001}
@@ -52,7 +55,7 @@ services:
     build: .
     profiles: ["test"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-localdevpassword}@postgres:5432/${POSTGRES_DB:-backend_mcp}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-backend_mcp}
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
       MCP_DEV_USER_ID: ${MCP_DEV_USER_ID:-00000000-0000-4000-8000-000000000001}
