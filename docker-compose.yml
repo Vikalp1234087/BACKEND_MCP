@@ -40,7 +40,7 @@ services:
     build: .
     profiles: ["mcp"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-localdevpassword}@postgres:5432/${POSTGRES_DB:-backend_mcp}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-backend_mcp}
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
       MCP_DEV_USER_ID: ${MCP_DEV_USER_ID:-00000000-0000-4000-8000-000000000001}
@@ -55,7 +55,7 @@ services:
     build: .
     profiles: ["test"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-localdevpassword}@postgres:5432/${POSTGRES_DB:-backend_mcp}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-backend_mcp}
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
       MCP_DEV_USER_ID: ${MCP_DEV_USER_ID:-00000000-0000-4000-8000-000000000001}
