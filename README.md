@@ -28,12 +28,14 @@ pnpm install
 Create a `.env` file in the project root:
 
 ```env
-DATABASE_URL=postgresql://postgres:localdevpassword@localhost:5433/backend_mcp
+DATABASE_URL=postgresql://postgres:<your-local-password>@localhost:5433/backend_mcp
 REDIS_URL=redis://localhost:6379
-POSTGRES_PASSWORD=localdevpassword
+POSTGRES_PASSWORD=<the-same-local-password>
 NODE_ENV=development
 MCP_DEV_USER_ID=00000000-0000-4000-8000-000000000001
 ```
+
+Replace the placeholder values with your own local-only settings. Keep `.env` private; it is excluded from Git and the Docker build context. Do not paste its contents or an Inspector authentication URL into the README or a public issue.
 
 Start the server:
 
@@ -79,16 +81,74 @@ Install Node.js on the host and make sure Docker is running. From the project ro
 npx -y @modelcontextprotocol/inspector docker compose --profile mcp run --rm -T app
 ```
 
-The Inspector opens its web UI (usually `http://localhost:6274`). It launches the container and connects to its standard input/output; `-T` disables Docker's pseudo-terminal so MCP messages stay clean. Compose starts PostgreSQL and Redis and waits for their health checks before starting the MCP server. Make sure `.env` has `POSTGRES_PASSWORD` set. In the Inspector, connect, open **Tools**, and use **List Tools** or call a tool. Stop the Inspector with Ctrl+C; the database and Redis containers may remain running, and can be stopped with `docker compose down`.
+The Inspector opens its web UI (usually `http://localhost:6274`). It launches the container and connects to its standard input/output; `-T` disables Docker's pseudo-terminal so MCP messages stay clean. Compose starts PostgreSQL and Redis and waits for their health checks before starting the MCP server. Make sure `.env` has `POSTGRES_PASSWORD` set. In the Inspector, connect, open **Tools**, and use **List Tools** or call a tool. Keep the terminal running while you use the Inspector; press Ctrl+C in that terminal when finished.
 
 ## CI pipeline
 
 GitHub Actions runs on pushes, pull requests, and manual workflow dispatches. The workflow installs locked dependencies, typechecks the project, validates the Compose configuration, then builds and runs the Docker Compose integration test.
 
-## Stop local services
+## Start, stop, and restart the project
+
+Use this sequence for a normal Docker-based session. It preserves the PostgreSQL and Redis data between sessions.
+
+Start PostgreSQL and Redis and wait until they are healthy:
+
+```sh
+docker compose up -d --wait postgres redis
+```
+
+Start the Inspector in a terminal and leave it running while connected:
+
+```sh
+npx -y @modelcontextprotocol/inspector docker compose --profile mcp run --rm -T app
+```
+
+When finished, press Ctrl+C in the Inspector terminal, then stop the Compose services:
 
 ```sh
 docker compose down
 ```
 
-This keeps the database volumes. To remove the local database and Redis data too, run `docker compose down -v` (this permanently deletes those local volumes).
+To start the project again later, repeat the `docker compose up -d --wait postgres redis` command and launch the Inspector again. You do not need to rebuild the image for a normal restart.
+
+### Troubleshoot ports and saved database credentials
+
+If startup reports that a port is already in use, inspect the project and Inspector ports before stopping anything:
+
+```sh
+ss -ltnp '( sport = :5433 or sport = :6379 or sport = :6274 or sport = :6277 )'
+docker compose ps
+```
+
+Stop only a process you recognize. For example, if you intentionally want to stop a system-installed Redis service on Linux, use `sudo systemctl stop redis-server`; start it again later with `sudo systemctl start redis-server`. Alternatively, choose unused `POSTGRES_PORT` and/or `REDIS_PORT` values in `.env`. Those change the host-side ports; containers still communicate with each other on their standard internal ports. If the Inspector's port is occupied, close the older Inspector with Ctrl+C before starting another one.
+
+### How the database volumes work
+
+Compose stores PostgreSQL data in the `postgres-data` named volume and Redis data in `redis-data`. Stopping containers with `docker compose down` removes the containers but keeps both volumes, so the databases retain their users, databases, tables, passwords, and data. PostgreSQL's `POSTGRES_USER`, `POSTGRES_DB`, and `POSTGRES_PASSWORD` variables and the SQL initialization script are applied when the PostgreSQL volume is first created. Changing those settings later does **not** rename or create roles/databases, change an existing role's password, or rerun the initialization script.
+
+If PostgreSQL becomes unhealthy with an error such as `role "mcp_reader" does not exist`, the current `.env` settings do not match the roles and database already stored in the volume. This project's existing default database is the `postgres` role and `backend_mcp` database. To keep and reuse that data, set these values in `.env`:
+
+```env
+POSTGRES_USER=postgres
+POSTGRES_DB=backend_mcp
+```
+
+Also set `DATABASE_URL` to use that same user and database, and set `POSTGRES_PASSWORD` to a local password you choose. Do not put the password in the README. Recreate only the PostgreSQL container so it picks up the environment, then update the existing PostgreSQL role password from the container environment. This SQL reads the password without printing it:
+
+```sh
+docker compose up -d --force-recreate postgres
+docker compose exec -T postgres psql -U postgres -d postgres <<'SQL'
+\getenv new_password POSTGRES_PASSWORD
+ALTER ROLE postgres PASSWORD :'new_password';
+SQL
+docker compose up -d --wait postgres redis
+```
+
+If you intentionally want to discard all PostgreSQL and Redis data and start from scratch, remove the containers **and volumes**. This permanently deletes local database contents; after confirming that is what you want, run:
+
+```sh
+docker compose down -v
+docker compose up -d --wait postgres redis
+```
+
+With the volumes gone, PostgreSQL initializes a new database using the current `.env` values and runs the SQL initialization script again. Do not use this reset to fix a password or role mismatch if you need to keep existing data.
