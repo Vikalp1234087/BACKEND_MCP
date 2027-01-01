@@ -124,4 +124,92 @@ export const registerPostgresTools = (server: McpServer) => {
             }
         }
     )
+
+    server.registerTool(
+        "postgres_update_user",
+        {
+            description: "Update a user's name and/or email in PostgreSQL by exact UUID. Available only when development write tools are explicitly enabled.",
+            inputSchema: z.object({
+                userId: z.string().uuid(),
+                name: z.string().trim().min(1).max(100).optional(),
+                email: z.string().trim().email().max(254).optional()
+            }).refine((input) => input.name !== undefined || input.email !== undefined, {
+                message: "Provide a new name, email, or both"
+            })
+        },
+        async ({ userId, name, email }) => {
+            authorize("users:update");
+            try {
+                const result = await pgPool.query(
+                    `UPDATE users
+                    SET name = COALESCE($2, name),
+                        email = COALESCE($3, email),
+                        updated_at = NOW()
+                    WHERE id = $1
+                    RETURNING id, name, email, created_at, updated_at`,
+                    [userId, name ?? null, email ?? null]
+                );
+
+                if (result.rows.length === 0) {
+                    return {
+                        isError: true,
+                        content: [{ type: "text", text: "User not found" }]
+                    };
+                }
+
+                return {
+                    content: [{ type: "text", text: JSON.stringify(result.rows[0]) }]
+                };
+            } catch (err) {
+                console.error("Error updating user:", err);
+                return {
+                    isError: true,
+                    content: [{
+                        type: "text",
+                        text: err instanceof Error ? err.message : "Unknown database error"
+                    }]
+                };
+            }
+        }
+    );
+
+    server.registerTool(
+        "postgres_delete_user",
+        {
+            description: "Permanently delete a user from PostgreSQL by exact UUID. Requires confirm=true and development write tools to be explicitly enabled.",
+            inputSchema: z.object({
+                userId: z.string().uuid(),
+                confirm: z.literal(true)
+            })
+        },
+        async ({ userId }) => {
+            authorize("users:delete");
+            try {
+                const result = await pgPool.query(
+                    "DELETE FROM users WHERE id = $1 RETURNING id, name, email",
+                    [userId]
+                );
+
+                if (result.rows.length === 0) {
+                    return {
+                        isError: true,
+                        content: [{ type: "text", text: "User not found" }]
+                    };
+                }
+
+                return {
+                    content: [{ type: "text", text: JSON.stringify(result.rows[0]) }]
+                };
+            } catch (err) {
+                console.error("Error deleting user:", err);
+                return {
+                    isError: true,
+                    content: [{
+                        type: "text",
+                        text: err instanceof Error ? err.message : "Unknown database error"
+                    }]
+                };
+            }
+        }
+    );
 }

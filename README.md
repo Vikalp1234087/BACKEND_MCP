@@ -43,7 +43,7 @@ Start the server:
 pnpm dev
 ```
 
-The server uses MCP over standard input/output, so start it through an MCP client rather than as an HTTP service. Its tools are `postgres_get_user`, `postgres_list_users`, `postgres_find_user`, `redis_get_user_cache`, and `redis_get_user_cache_ttl`.
+The server uses MCP over standard input/output, so start it through an MCP client rather than as an HTTP service. Its tools include PostgreSQL lookup tools, `postgres_update_user` and `postgres_delete_user`, plus Redis cache lookup tools. PostgreSQL update/delete tools are disabled by default. To enable them for local development and tool-selection testing, set `MCP_ENABLE_WRITE_TOOLS=true` in `.env` and restart the MCP server. This opt-in works only with `NODE_ENV=development`; the delete tool also requires `confirm: true` and permanently deletes the specified user row. Do not enable write tools in a production environment.
 
 ## Run the integration test
 
