@@ -2,6 +2,7 @@ import {McpServer} from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {pgPool} from "../db/postgres.js";
 import { authorize } from "../security/authorization.js";
+import { invalidateCache } from "../db/redis.js";
 
 export const registerPostgresTools = (server: McpServer) => {
     server.registerTool(
@@ -156,6 +157,7 @@ export const registerPostgresTools = (server: McpServer) => {
                         content: [{ type: "text", text: "User not found" }]
                     };
                 }
+                await invalidateCache(userId);
 
                 return {
                     content: [{ type: "text", text: JSON.stringify(result.rows[0]) }]
@@ -189,6 +191,8 @@ export const registerPostgresTools = (server: McpServer) => {
                     "DELETE FROM users WHERE id = $1 RETURNING id, name, email",
                     [userId]
                 );
+
+                await invalidateCache(userId);
 
                 if (result.rows.length === 0) {
                     return {

@@ -16,3 +16,12 @@ export async function connectRedis() {
     await redisClient.connect();
   }
 }
+
+export async function invalidateCache(userId: string){
+
+  const cacheKey = `cache:user:${userId}`;
+  
+    await redisClient.del(cacheKey);
+    console.error(`Cache invalidated for user ID: ${userId}`);
+ 
+}
