@@ -43,6 +43,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-backend_mcp}
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
+      MCP_ENABLE_WRITE_TOOLS: ${MCP_ENABLE_WRITE_TOOLS:-false}
       MCP_DEV_USER_ID: ${MCP_DEV_USER_ID:-00000000-0000-4000-8000-000000000001}
     depends_on:
       postgres:
@@ -58,6 +59,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-backend_mcp}
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
+      MCP_ENABLE_WRITE_TOOLS: ${MCP_ENABLE_WRITE_TOOLS:-false}
       MCP_DEV_USER_ID: ${MCP_DEV_USER_ID:-00000000-0000-4000-8000-000000000001}
     command: ["node", "--import", "tsx", "--test", "tests/mcp.integration.test.ts"]
     depends_on:
